@@ -1,0 +1,17 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+images:
+  - name: hello-api
+    newName: docker.io/simonnawapon/hello-api
+    newTag: 1.0.0
+configMapGenerator:
+  # The generated name ends in a content hash, so changing config.env starts a
+  # normal rolling update.
+  - name: hello-api-config
+    namespace: hello-api
+    envs: [config.env]
+patches:
+  - path: resources.yaml
+  - path: scaling.yaml

@@ -1,0 +1,8 @@
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: hello-api
+  namespace: hello-api
+spec:
+  minReplicas: 3
+  maxReplicas: 6

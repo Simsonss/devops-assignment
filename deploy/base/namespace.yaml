@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: hello-api
+  labels:
+    # The API server rejects any pod here that is not locked down.
+    pod-security.kubernetes.io/enforce: restricted

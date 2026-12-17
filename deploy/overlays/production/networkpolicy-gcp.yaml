@@ -1,0 +1,28 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-google-cloud
+  namespace: hello-api
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: hello-api
+  policyTypes: [Ingress, Egress]
+  ingress:
+    # Google Cloud load balancers and their health checks.
+    - from:
+        - ipBlock: {cidr: 35.191.0.0/16}
+        - ipBlock: {cidr: 130.211.0.0/22}
+      ports:
+        - {protocol: TCP, port: 8080}
+  egress:
+    # GKE metadata server: hands out short-lived tokens, so no key is needed.
+    - to:
+        - ipBlock: {cidr: 169.254.169.254/32}
+      ports:
+        - {protocol: TCP, port: 80}
+    # private.googleapis.com, which the VPC resolves Google APIs to.
+    - to:
+        - ipBlock: {cidr: 199.36.153.8/30}
+      ports:
+        - {protocol: TCP, port: 443}
