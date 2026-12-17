@@ -1,0 +1,16 @@
+docker_packages:
+  - docker-ce
+  - docker-ce-cli
+  - containerd.io
+  - docker-buildx-plugin
+  - docker-compose-plugin
+
+# Written to /etc/docker/daemon.json.
+docker_daemon_config:
+  log-driver: json-file
+  # Each container keeps at most 5 files of 10 MB.
+  log-opts:
+    max-size: 10m
+    max-file: "5"
+  # Containers keep running while the Docker service restarts.
+  live-restore: true

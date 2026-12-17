@@ -1,0 +1,2 @@
+# Reboot when an update needs it, for example a new kernel.
+common_reboot_if_required: false

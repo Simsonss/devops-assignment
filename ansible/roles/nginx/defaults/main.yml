@@ -1,0 +1,7 @@
+nginx_image: docker.io/library/nginx:1.30.9-alpine
+nginx_container_name: nginx
+nginx_host_port: 80
+nginx_html_dir: /opt/nginx/html
+
+nginx_page_title: Hello from Ansible
+nginx_page_message: This page comes from a Jinja2 template.

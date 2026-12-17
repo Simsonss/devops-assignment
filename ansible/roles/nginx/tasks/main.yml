@@ -1,0 +1,37 @@
+- name: Create the web page directory
+  ansible.builtin.file:
+    path: "{{ nginx_html_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Create the web page from a template
+  ansible.builtin.template:
+    src: index.html.j2
+    dest: "{{ nginx_html_dir }}/index.html"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Run NGINX
+  community.docker.docker_container:
+    name: "{{ nginx_container_name }}"
+    image: "{{ nginx_image }}"
+    state: started
+    restart_policy: always
+    published_ports:
+      - "{{ nginx_host_port }}:80"
+    # The directory is mounted, not the file: Ansible replaces the file on each
+    # change, and a file mount would keep showing the old one.
+    volumes:
+      - "{{ nginx_html_dir }}:/usr/share/nginx/html:ro"
+
+- name: Check that the page is served
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ nginx_host_port }}/"
+    return_content: true
+  register: nginx_page
+  until: nginx_page.status == 200 and nginx_page_title in nginx_page.content
+  retries: 10
+  delay: 2

@@ -1,0 +1,11 @@
+- name: Configure web servers
+  hosts: web
+  become: true
+  # One quarter of the servers at a time; stop if any of them fails.
+  serial: "25%"
+  max_fail_percentage: 0
+  roles:
+    - {role: common, tags: [common]}
+    - {role: docker, tags: [docker]}
+    - {role: nginx, tags: [nginx]}
+    - {role: node_exporter, tags: [node_exporter]}

@@ -1,0 +1,76 @@
+- name: Choose the build for this CPU
+  ansible.builtin.set_fact:
+    node_exporter_arch: "{{ {'x86_64': 'amd64', 'aarch64': 'arm64'}[ansible_facts['architecture']] }}"
+
+- name: Create the system group
+  ansible.builtin.group:
+    name: "{{ node_exporter_user }}"
+    system: true
+
+- name: Create the system user, which cannot log in
+  ansible.builtin.user:
+    name: "{{ node_exporter_user }}"
+    group: "{{ node_exporter_user }}"
+    system: true
+    shell: /usr/sbin/nologin
+    home: /nonexistent
+    create_home: false
+
+- name: Download Node Exporter and verify its checksum
+  ansible.builtin.get_url:
+    url: "https://github.com/prometheus/node_exporter/releases/download/v{{ node_exporter_version }}/{{ node_exporter_release }}.tar.gz"
+    dest: "/opt/{{ node_exporter_release }}.tar.gz"
+    checksum: "sha256:{{ node_exporter_checksums[node_exporter_arch] }}"
+    owner: root
+    group: root
+    mode: "0644"
+  vars: &release
+    node_exporter_release: "node_exporter-{{ node_exporter_version }}.linux-{{ node_exporter_arch }}"
+
+- name: Unpack Node Exporter
+  ansible.builtin.unarchive:
+    src: "/opt/{{ node_exporter_release }}.tar.gz"
+    dest: /opt
+    remote_src: true
+    owner: root
+    group: root
+    creates: "/opt/{{ node_exporter_release }}/node_exporter"
+  vars: *release
+
+- name: Install the binary
+  ansible.builtin.copy:
+    src: "/opt/{{ node_exporter_release }}/node_exporter"
+    dest: /usr/local/bin/node_exporter
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0755"
+  vars: *release
+  notify: Restart Node Exporter
+
+- name: Install the systemd service
+  ansible.builtin.template:
+    src: node_exporter.service.j2
+    dest: /etc/systemd/system/node_exporter.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Node Exporter
+
+- name: Start Node Exporter now and at boot
+  ansible.builtin.systemd_service:
+    name: node_exporter
+    state: started
+    enabled: true
+    daemon_reload: true
+
+- name: Run handlers
+  ansible.builtin.meta: flush_handlers
+
+- name: Check that metrics are served
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ node_exporter_listen_address.split(':') | last }}/metrics"
+  register: node_exporter_metrics
+  until: node_exporter_metrics.status == 200
+  retries: 10
+  delay: 1

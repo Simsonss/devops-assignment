@@ -1,0 +1,20 @@
+- name: Check the operating system
+  ansible.builtin.assert:
+    that: ansible_facts['os_family'] == 'Debian'
+    fail_msg: This playbook supports Debian and Ubuntu only.
+
+- name: Update all OS packages
+  ansible.builtin.apt:
+    upgrade: dist
+    update_cache: true
+    cache_valid_time: 3600
+    autoremove: true
+
+- name: Check whether a reboot is needed
+  ansible.builtin.stat:
+    path: /var/run/reboot-required
+  register: common_reboot_required
+
+- name: Reboot
+  ansible.builtin.reboot:
+  when: common_reboot_if_required and common_reboot_required.stat.exists
