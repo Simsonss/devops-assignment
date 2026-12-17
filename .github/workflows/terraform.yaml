@@ -1,0 +1,108 @@
+name: Terraform
+
+on:
+  pull_request:
+    paths: &terraform ["infra/**", .github/workflows/terraform.yaml]
+  push:
+    branches: [main]
+    paths: *terraform
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: infra/terraform
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with: {terraform_version: 1.16.5}
+      - run: terraform fmt -check -recursive
+      - name: Validate and test production
+        working-directory: infra/terraform/envs/production
+        run: terraform init -backend=false -lockfile=readonly && terraform validate && terraform test
+      - name: Test the GKE module
+        working-directory: infra/terraform/modules/gke
+        run: terraform init && terraform test
+      - name: Lint
+        run: docker run --rm -v "$PWD:/data:ro" -w /data ghcr.io/terraform-linters/tflint:v0.66.0@Name:      ghcr.io/terraform-linters/tflint:v0.66.0
+MediaType: application/vnd.oci.image.index.v1+json
+Digest:    sha256:65b9944a9274c4989492c1d79998c2801664bf8a55fddb4bd3a9e6d73a006ddc
+           
+Manifests: 
+  Name:        ghcr.io/terraform-linters/tflint:v0.66.0@sha256:b337fcd45252da5c67ebd47c9b7cd97b5f94bf8b220aa22be061ed0b1b2d4993
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/amd64
+               
+  Name:        ghcr.io/terraform-linters/tflint:v0.66.0@sha256:1641f0c9a2eedcf16b960c95fe93db7c06ed8b3dc9601442be4d5aef68a2d440
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/arm64
+               
+  Name:        ghcr.io/terraform-linters/tflint:v0.66.0@sha256:2a2d1a2bbcbf3b60ecb177ffdb2adbbda8da1c706af9ead74b5fc827ebf4d36b
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations: 
+    vnd.docker.reference.digest: sha256:b337fcd45252da5c67ebd47c9b7cd97b5f94bf8b220aa22be061ed0b1b2d4993
+    vnd.docker.reference.type:   attestation-manifest
+               
+  Name:        ghcr.io/terraform-linters/tflint:v0.66.0@sha256:b8519dc2e24dd742c1ea7b0cc146dca30d34bdefa47b57bd0a73fce905939703
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations: 
+    vnd.docker.reference.digest: sha256:1641f0c9a2eedcf16b960c95fe93db7c06ed8b3dc9601442be4d5aef68a2d440
+    vnd.docker.reference.type:   attestation-manifest --recursive
+      - name: Check security settings
+        run: |
+          docker run --rm -v "$PWD:/src:ro" aquasec/trivy:0.76.2@Name:      docker.io/aquasec/trivy:0.76.2
+MediaType: application/vnd.oci.image.index.v1+json
+Digest:    sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+           
+Manifests: 
+  Name:        docker.io/aquasec/trivy:0.76.2@sha256:6fa071ef8daa2e58b90cbf1710bedca91adbb3bf98693533226f442035b836a6
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/amd64
+               
+  Name:        docker.io/aquasec/trivy:0.76.2@sha256:6e878e5168fe4b209103047f6f4cc5805c3d500f12b417a28e25fa1fbdebd3ad
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/arm64
+               
+  Name:        docker.io/aquasec/trivy:0.76.2@sha256:00745cb8cfc3261e67d1fd12b043c9ab70ba6764414f4817e2f5b31f9bfa8b95
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/s390x
+               
+  Name:        docker.io/aquasec/trivy:0.76.2@sha256:3c9345075278bb2083ef09ab7ecf5406f626f6d2cd9d2d908dfeec35ee4a9205
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/ppc64le
+               
+  Name:        docker.io/aquasec/trivy:0.76.2@sha256:1cab3d305abdce20a566ec00e2770a97f2e359acbc0cf3a6a9b2f3a2796ddb95
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations: 
+    vnd.docker.reference.digest: sha256:6fa071ef8daa2e58b90cbf1710bedca91adbb3bf98693533226f442035b836a6
+    vnd.docker.reference.type:   attestation-manifest
+               
+  Name:        docker.io/aquasec/trivy:0.76.2@sha256:1dc5463c9047099c8c17a67171d8f9099e26e6bfc79c72f1e073d9aebd9821dc
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations: 
+    vnd.docker.reference.type:   attestation-manifest
+    vnd.docker.reference.digest: sha256:6e878e5168fe4b209103047f6f4cc5805c3d500f12b417a28e25fa1fbdebd3ad
+               
+  Name:        docker.io/aquasec/trivy:0.76.2@sha256:e245182ac3d453f0b313df24ded82d65d87f97e7fc112b6f2f8c4cee7eade12f
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations: 
+    vnd.docker.reference.digest: sha256:00745cb8cfc3261e67d1fd12b043c9ab70ba6764414f4817e2f5b31f9bfa8b95
+    vnd.docker.reference.type:   attestation-manifest
+               
+  Name:        docker.io/aquasec/trivy:0.76.2@sha256:6de8cab4203b682ff92d33ce947054682a32aece4e3bb64a189ba3851c885bbb
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations: 
+    vnd.docker.reference.digest: sha256:3c9345075278bb2083ef09ab7ecf5406f626f6d2cd9d2d908dfeec35ee4a9205
+    vnd.docker.reference.type:   attestation-manifest config \
+            --severity HIGH,CRITICAL --exit-code 1 --skip-dirs '**/.terraform' /src

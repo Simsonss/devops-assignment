@@ -1,0 +1,153 @@
+name: App
+
+on:
+  pull_request:
+    paths: &app ["*.go", go.mod, go.sum, Dockerfile, .dockerignore, .github/workflows/ci.yaml]
+  push:
+    branches: [main]
+    paths: *app
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Deployments run one after another, in commit order.
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  IMAGE: docker.io/simonnawapon/hello-api
+  TRIVY: aquasec/trivy:0.76.2@Name:      docker.io/aquasec/trivy:0.76.2
+MediaType: application/vnd.oci.image.index.v1+json
+Digest:    sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+           
+Manifests: 
+  Name:        docker.io/aquasec/trivy:0.76.2@sha256:6fa071ef8daa2e58b90cbf1710bedca91adbb3bf98693533226f442035b836a6
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/amd64
+               
+  Name:        docker.io/aquasec/trivy:0.76.2@sha256:6e878e5168fe4b209103047f6f4cc5805c3d500f12b417a28e25fa1fbdebd3ad
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/arm64
+               
+  Name:        docker.io/aquasec/trivy:0.76.2@sha256:00745cb8cfc3261e67d1fd12b043c9ab70ba6764414f4817e2f5b31f9bfa8b95
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/s390x
+               
+  Name:        docker.io/aquasec/trivy:0.76.2@sha256:3c9345075278bb2083ef09ab7ecf5406f626f6d2cd9d2d908dfeec35ee4a9205
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/ppc64le
+               
+  Name:        docker.io/aquasec/trivy:0.76.2@sha256:1cab3d305abdce20a566ec00e2770a97f2e359acbc0cf3a6a9b2f3a2796ddb95
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations: 
+    vnd.docker.reference.digest: sha256:6fa071ef8daa2e58b90cbf1710bedca91adbb3bf98693533226f442035b836a6
+    vnd.docker.reference.type:   attestation-manifest
+               
+  Name:        docker.io/aquasec/trivy:0.76.2@sha256:1dc5463c9047099c8c17a67171d8f9099e26e6bfc79c72f1e073d9aebd9821dc
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations: 
+    vnd.docker.reference.type:   attestation-manifest
+    vnd.docker.reference.digest: sha256:6e878e5168fe4b209103047f6f4cc5805c3d500f12b417a28e25fa1fbdebd3ad
+               
+  Name:        docker.io/aquasec/trivy:0.76.2@sha256:e245182ac3d453f0b313df24ded82d65d87f97e7fc112b6f2f8c4cee7eade12f
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations: 
+    vnd.docker.reference.digest: sha256:00745cb8cfc3261e67d1fd12b043c9ab70ba6764414f4817e2f5b31f9bfa8b95
+    vnd.docker.reference.type:   attestation-manifest
+               
+  Name:        docker.io/aquasec/trivy:0.76.2@sha256:6de8cab4203b682ff92d33ce947054682a32aece4e3bb64a189ba3851c885bbb
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations: 
+    vnd.docker.reference.digest: sha256:3c9345075278bb2083ef09ab7ecf5406f626f6d2cd9d2d908dfeec35ee4a9205
+    vnd.docker.reference.type:   attestation-manifest
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: {go-version-file: go.mod}
+      - run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - run: go test -race ./...
+
+  image:
+    needs: test
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - id: tag
+        run: echo "tag=sha-${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Log in to Docker Hardened Images
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: dhi.io
+          username: simonnawapon
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Build for scanning
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          tags: hello-api:scan
+          cache-from: type=gha
+      # A vulnerable image is never pushed. Findings without a fix are skipped,
+      # because nobody could act on them.
+      - name: Scan
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY" image \
+            --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 hello-api:scan
+      - name: Log in to Docker Hub
+        if: github.ref == 'refs/heads/main'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: simonnawapon
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Push for amd64 and arm64
+        if: github.ref == 'refs/heads/main'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ env.IMAGE }}:${{ steps.tag.outputs.tag }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # Deploying means writing the new tag to Git. ArgoCD, inside the cluster, does
+  # the rest, so this pipeline never holds cluster credentials.
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: image
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {ref: main}
+      - name: Set the new image tag
+        env:
+          TAG: ${{ needs.image.outputs.tag }}
+        run: |
+          cd deploy/overlays/local
+          kustomize edit set image "hello-api=$IMAGE:$TAG"
+          git diff --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "deploy: hello-api $TAG to local"
+          git pull --rebase origin main
+          git push

@@ -1,0 +1,120 @@
+name: Manifests
+
+on:
+  pull_request:
+    paths: &manifests ["deploy/**", "gitops/**", "observability/**", .github/workflows/manifests.yaml]
+  push:
+    branches: [main]
+    paths: *manifests
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: Render
+        run: |
+          mkdir rendered
+          for overlay in local production; do
+            kubectl kustomize "deploy/overlays/$overlay" > "rendered/$overlay.yaml"
+          done
+          kubectl kustomize observability/stack > rendered/observability.yaml
+          cp -r gitops/clusters gitops/*.yaml rendered/
+      - name: Check against the Kubernetes schemas
+        run: |
+          docker run --rm -v "$PWD/rendered:/rendered:ro" ghcr.io/yannh/kubeconform:v0.8.0@Name:      ghcr.io/yannh/kubeconform:v0.8.0
+MediaType: application/vnd.docker.distribution.manifest.list.v2+json
+Digest:    sha256:faffaf43f95aa6425306e1ab8d6fcad72acb9049158f38e574c085ea1ec0f64e
+           
+Manifests: 
+  Name:      ghcr.io/yannh/kubeconform:v0.8.0@sha256:5103f6f5e89061728aad4ad5a250627dd0fc9b2a92eb876f3762677a4222f9e0
+  MediaType: application/vnd.docker.distribution.manifest.v2+json
+  Platform:  linux/amd64
+             
+  Name:      ghcr.io/yannh/kubeconform:v0.8.0@sha256:5ec810f20ae7b78696499089a767c348802d70bc5d1afabd87b87143395b223d
+  MediaType: application/vnd.docker.distribution.manifest.v2+json
+  Platform:  linux/arm64 \
+            -strict -summary -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' /rendered
+      - name: Check security settings
+        run: |
+          docker run --rm -v "$PWD/rendered:/rendered:ro" aquasec/trivy:0.76.2@Name:      docker.io/aquasec/trivy:0.76.2
+MediaType: application/vnd.oci.image.index.v1+json
+Digest:    sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+           
+Manifests: 
+  Name:        docker.io/aquasec/trivy:0.76.2@sha256:6fa071ef8daa2e58b90cbf1710bedca91adbb3bf98693533226f442035b836a6
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/amd64
+               
+  Name:        docker.io/aquasec/trivy:0.76.2@sha256:6e878e5168fe4b209103047f6f4cc5805c3d500f12b417a28e25fa1fbdebd3ad
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/arm64
+               
+  Name:        docker.io/aquasec/trivy:0.76.2@sha256:00745cb8cfc3261e67d1fd12b043c9ab70ba6764414f4817e2f5b31f9bfa8b95
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/s390x
+               
+  Name:        docker.io/aquasec/trivy:0.76.2@sha256:3c9345075278bb2083ef09ab7ecf5406f626f6d2cd9d2d908dfeec35ee4a9205
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/ppc64le
+               
+  Name:        docker.io/aquasec/trivy:0.76.2@sha256:1cab3d305abdce20a566ec00e2770a97f2e359acbc0cf3a6a9b2f3a2796ddb95
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations: 
+    vnd.docker.reference.digest: sha256:6fa071ef8daa2e58b90cbf1710bedca91adbb3bf98693533226f442035b836a6
+    vnd.docker.reference.type:   attestation-manifest
+               
+  Name:        docker.io/aquasec/trivy:0.76.2@sha256:1dc5463c9047099c8c17a67171d8f9099e26e6bfc79c72f1e073d9aebd9821dc
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations: 
+    vnd.docker.reference.type:   attestation-manifest
+    vnd.docker.reference.digest: sha256:6e878e5168fe4b209103047f6f4cc5805c3d500f12b417a28e25fa1fbdebd3ad
+               
+  Name:        docker.io/aquasec/trivy:0.76.2@sha256:e245182ac3d453f0b313df24ded82d65d87f97e7fc112b6f2f8c4cee7eade12f
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations: 
+    vnd.docker.reference.digest: sha256:00745cb8cfc3261e67d1fd12b043c9ab70ba6764414f4817e2f5b31f9bfa8b95
+    vnd.docker.reference.type:   attestation-manifest
+               
+  Name:        docker.io/aquasec/trivy:0.76.2@sha256:6de8cab4203b682ff92d33ce947054682a32aece4e3bb64a189ba3851c885bbb
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations: 
+    vnd.docker.reference.digest: sha256:3c9345075278bb2083ef09ab7ecf5406f626f6d2cd9d2d908dfeec35ee4a9205
+    vnd.docker.reference.type:   attestation-manifest config \
+            --severity HIGH,CRITICAL --exit-code 1 /rendered
+      - name: Check alert rules
+        run: |
+          docker run --rm --entrypoint promtool -v "$PWD/observability/stack:/stack:ro" \
+            prom/prometheus:v3.8.0@Name:      docker.io/prom/prometheus:v3.8.0
+MediaType: application/vnd.docker.distribution.manifest.list.v2+json
+Digest:    sha256:d936808bdea528155c0154a922cd42fd75716b8bb7ba302641350f9f3eaeba09
+           
+Manifests: 
+  Name:      docker.io/prom/prometheus:v3.8.0@sha256:67abe619da66a6b14cc0e185205f93a29d5b03cedd1aaa06930745b21f95a374
+  MediaType: application/vnd.docker.distribution.manifest.v2+json
+  Platform:  linux/amd64
+             
+  Name:      docker.io/prom/prometheus:v3.8.0@sha256:cc649966cfe845a1d1b1c8b396fa4e530f4298fdafaa27793d9e501797238456
+  MediaType: application/vnd.docker.distribution.manifest.v2+json
+  Platform:  linux/arm64
+             
+  Name:      docker.io/prom/prometheus:v3.8.0@sha256:514bf1eeb14f9e637d2442593e25e545476fea642456ee0bfe5227b3a8c4c5fe
+  MediaType: application/vnd.docker.distribution.manifest.v2+json
+  Platform:  linux/arm/v7
+             
+  Name:      docker.io/prom/prometheus:v3.8.0@sha256:d8a13a9421e25ab0028e41ce77f6ef9d9b65eee288f1b05cb0424949f5dd4bfb
+  MediaType: application/vnd.docker.distribution.manifest.v2+json
+  Platform:  linux/ppc64le
+             
+  Name:      docker.io/prom/prometheus:v3.8.0@sha256:3d5079dcb051b592be297d6356c3177baeb46fc990250ab696d96c61b3c6c93a
+  MediaType: application/vnd.docker.distribution.manifest.v2+json
+  Platform:  linux/s390x check rules /stack/alerts.yaml
