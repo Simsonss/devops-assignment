@@ -1,0 +1,13 @@
+tempo:
+  reportingEnabled: false
+  retention: 72h
+  resources:
+    requests: {cpu: 50m, memory: 192Mi}
+    limits: {memory: 768Mi}
+  receivers:
+    otlp:
+      protocols:
+        grpc: {endpoint: "0.0.0.0:4317"}
+persistence:
+  enabled: true
+  size: 5Gi

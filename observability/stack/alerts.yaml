@@ -1,0 +1,57 @@
+groups:
+  - name: hello-api
+    rules:
+      - alert: HelloApiUnavailable
+        expr: kube_deployment_status_replicas_available{namespace="hello-api", deployment="hello-api"} < 2
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: Fewer than 2 hello-api pods are available
+      - alert: HelloApiHighErrorRate
+        expr: |
+          sum(rate(http_server_request_duration_seconds_count{job="hello-api", http_response_status_code=~"5.."}[5m]))
+            / sum(rate(http_server_request_duration_seconds_count{job="hello-api"}[5m])) > 0.01
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: More than 1% of hello-api requests fail
+      - alert: HelloApiSlow
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{job="hello-api"}[5m]))) > 0.25
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: 95th percentile latency of hello-api is above 250 ms
+      - alert: HelloApiAtMaxReplicas
+        expr: |
+          kube_horizontalpodautoscaler_status_current_replicas{namespace="hello-api"}
+            >= kube_horizontalpodautoscaler_spec_max_replicas{namespace="hello-api"}
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: hello-api cannot scale further
+  - name: infrastructure
+    rules:
+      - alert: NodeNotReady
+        expr: kube_node_status_condition{condition="Ready", status="true"} == 0
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "Node {{ $labels.node }} is not ready"
+      - alert: NodeMemoryHigh
+        expr: 1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes > 0.9
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Node {{ $labels.node }} uses more than 90% of its memory"
+      - alert: PodCrashLooping
+        expr: max_over_time(kube_pod_container_status_waiting_reason{reason="CrashLoopBackOff"}[5m]) >= 1
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.namespace }}/{{ $labels.pod }} is crash looping"
+      - alert: MetricsMissing
+        expr: absent(up{job="prometheus-node-exporter"}) or absent(up{job="kube-state-metrics"})
+        for: 10m
+        labels: {severity: critical}
+        annotations:
+          summary: Infrastructure metrics stopped arriving

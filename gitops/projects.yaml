@@ -1,0 +1,33 @@
+# Projects limit what each Application may deploy, and where.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: hello-api
+  namespace: argocd
+spec:
+  description: The application. It can only touch its own namespace.
+  sourceRepos: [https://github.com/Simsonss/devops-assignment.git]
+  destinations:
+    - {server: https://kubernetes.default.svc, namespace: hello-api}
+  clusterResourceWhitelist:
+    - {group: "", kind: Namespace}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform
+  namespace: argocd
+spec:
+  description: Root application and observability stack.
+  sourceRepos:
+    - https://github.com/Simsonss/devops-assignment.git
+    - https://grafana.github.io/helm-charts
+    - https://grafana-community.github.io/helm-charts
+    - https://prometheus-community.github.io/helm-charts
+  destinations:
+    - {server: https://kubernetes.default.svc, namespace: argocd}
+    - {server: https://kubernetes.default.svc, namespace: observability}
+  clusterResourceWhitelist:
+    - {group: "", kind: Namespace}
+    - {group: rbac.authorization.k8s.io, kind: ClusterRole}
+    - {group: rbac.authorization.k8s.io, kind: ClusterRoleBinding}

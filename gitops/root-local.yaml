@@ -1,0 +1,18 @@
+# App of apps: ArgoCD deploys every Application in gitops/clusters/local.
+# This is the only Application applied by hand.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+spec:
+  project: platform
+  source:
+    repoURL: https://github.com/Simsonss/devops-assignment.git
+    targetRevision: main
+    path: gitops/clusters/local
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}

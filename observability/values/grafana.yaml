@@ -1,0 +1,54 @@
+admin:
+  # Created by hack/bootstrap-local.sh, so no password is stored in Git.
+  existingSecret: grafana-admin
+resources:
+  requests: {cpu: 50m, memory: 128Mi}
+  limits: {memory: 512Mi}
+testFramework: {enabled: false}
+grafana.ini:
+  analytics: {reporting_enabled: false, check_for_updates: false}
+sidecar:
+  dashboards:
+    enabled: true
+    label: grafana_dashboard
+    resources:
+      requests: {cpu: 5m, memory: 64Mi}
+      limits: {memory: 128Mi}
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      - name: Mimir
+        uid: mimir
+        type: prometheus
+        url: http://mimir:9009/prometheus
+        isDefault: true
+        jsonData:
+          prometheusType: Mimir
+          timeInterval: 30s
+          exemplarTraceIdDestinations:
+            - {name: trace_id, datasourceUid: tempo}
+      - name: Loki
+        uid: loki
+        type: loki
+        url: http://loki:3100
+        jsonData:
+          # A log line links to its trace...
+          derivedFields:
+            - name: Trace
+              matcherType: label
+              matcherRegex: trace_id
+              url: $${__value.raw}
+              datasourceUid: tempo
+      - name: Tempo
+        uid: tempo
+        type: tempo
+        url: http://tempo:3200
+        jsonData:
+          # ...and a trace links back to its log lines.
+          tracesToLogsV2:
+            datasourceUid: loki
+            spanStartTimeShift: -5m
+            spanEndTimeShift: 5m
+            customQuery: true
+            query: '{namespace="hello-api"} | trace_id="$${__trace.traceId}"'
