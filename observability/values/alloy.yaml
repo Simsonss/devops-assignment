@@ -1,5 +1,8 @@
 # Alloy collects everything: metrics it scrapes, pod logs, Kubernetes events,
 # and OTLP traces and metrics sent by the app.
+# The PodLogs resource type is not used.
+crds:
+  create: false
 controller:
   type: daemonset
 alloy:
