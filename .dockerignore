@@ -1,0 +1,7 @@
+# Allowlist: everything is excluded unless the build needs it. New files such
+# as credentials or Terraform state can then never reach the build context.
+*
+!go.mod
+!go.sum
+!*.go
+*_test.go
