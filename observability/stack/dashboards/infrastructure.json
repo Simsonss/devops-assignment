@@ -549,7 +549,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "{job=\"loki.source.kubernetes_events.events\"} | json | type=\"Warning\"",
+          "expr": "{job=\"loki.source.kubernetes_events\"} | json | type=\"Warning\"",
           "legendFormat": ""
         }
       ],
